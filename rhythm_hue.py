@@ -135,6 +135,8 @@ class RhythmHuePlugin(GObject.Object, Peas.Activatable, PeasGtk.Configurable):
                 self._apply_default_theme()
                 return
 
+            self.theme_manager.advance_gradient()
+
             # Debounce rapid song changes
             debounce_delay = int(self.config.debounce_delay * 1000)  # Convert to milliseconds
             self.debounce_timer_id = GObject.timeout_add(

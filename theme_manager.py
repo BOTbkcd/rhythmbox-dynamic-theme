@@ -30,7 +30,6 @@ class ThemeManager:
         self.config = config
         self.css_provider: Optional[Gtk.CssProvider] = None
         self.is_active = False
-        self.gradient_timer_id: Optional[int] = None
         self.current_gradient_state: int = 0
         self.current_palette: Optional[ColorPalette] = None
 
@@ -47,12 +46,6 @@ class ThemeManager:
         try:
             # Store palette for gradient cycling
             self.current_palette = palette
-            self.current_gradient_state = 0
-
-            # Stop existing timer if any
-            if self.gradient_timer_id is not None:
-                GLib.source_remove(self.gradient_timer_id)
-                self.gradient_timer_id = None
 
             # Generate CSS from palette
             css = self.generate_css(palette)
@@ -79,9 +72,6 @@ class ThemeManager:
 
             self.is_active = True
 
-            # Start gradient cycling timer
-            self.gradient_timer_id = GLib.timeout_add_seconds(25, self._cycle_gradient)
-
             logger.info(f"Theme applied successfully (transition={transition})")
 
         except Exception as e:
@@ -92,11 +82,6 @@ class ThemeManager:
         Remove custom theme and restore default.
         """
         try:
-            # Stop gradient cycling timer
-            if self.gradient_timer_id is not None:
-                GLib.source_remove(self.gradient_timer_id)
-                self.gradient_timer_id = None
-
             if self.css_provider is not None:
                 screen = Gdk.Screen.get_default()
                 if screen is not None:
@@ -113,15 +98,12 @@ class ThemeManager:
         except Exception as e:
             logger.error(f"Error removing theme: {e}", exc_info=True)
 
-    def _cycle_gradient(self) -> bool:
+    def advance_gradient(self) -> None:
         """
-        Timer callback to cycle through gradient states.
-
-        Returns:
-            True to continue timer, False to stop
+        Advance the gradient position when a new song starts.
         """
         if self.current_palette is None or not self.is_active:
-            return False
+            return
 
         # Cycle to next state (0, 1, 2,.. then back to 0)
         self.current_gradient_state = (self.current_gradient_state + 1) % 9
@@ -135,8 +117,6 @@ class ThemeManager:
                 logger.debug(f"Gradient cycled to state {self.current_gradient_state}")
         except Exception as e:
             logger.error(f"Error cycling gradient: {e}", exc_info=True)
-
-        return True  # Continue timer
 
     def generate_css(self, palette: ColorPalette) -> str:
         """
@@ -208,7 +188,7 @@ class ThemeManager:
             foreground_blend_15 = blend_colors(palette.background, palette.foreground, 0.15)
             foreground_primary_blend = blend_colors(palette.primary, palette.foreground, 0.5)
 
-            # Define radial gradient positions that will be cycled through via timer
+            # Define radial gradient positions selected when a song starts
             gradient_positions = [
                 "100% 100%",
                 "65% 100%",
